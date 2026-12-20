@@ -4,6 +4,8 @@ Check up to 31 departures with one calendar request. If the lowest estimate is w
 
 Use this in a Java 17+ backend. Your application decides when to run a check and whether to alert a traveler. The library runs no background jobs.
 
+The [Java guide](https://docs.page/gusgordon/ignav-fare-watch) includes offline examples for splitting date windows, suppressing repeat alerts and estimating paid request costs.
+
 ## Install with Maven
 
 Add the JitPack repository and this dependency to your `pom.xml`. Gson is the only direct library dependency.
