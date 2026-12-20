@@ -6,6 +6,8 @@ Use this in a Java 17+ backend. Your application decides when to run a check and
 
 The [Java guide](https://docs.page/gusgordon/ignav-fare-watch) includes offline examples for splitting date windows, suppressing repeat alerts and estimating paid request costs.
 
+Try the [flight price alert cost calculator](https://gusgordon.github.io/ignav-fare-watch/) to compare a shortlist with checking every departure. Set a budget, share a scenario or download a CSV. All calculations run in your browser.
+
 ## Install with Maven
 
 Add the JitPack repository and this dependency to your `pom.xml`. Gson is the only direct library dependency.
@@ -81,5 +83,7 @@ A [verified fare](https://ignav.com/docs/response-format) can still change. `obs
 ## Test locally
 
 Run `mvn test` with JDK 17. The tests run against an in-process HTTP server with synthetic fares. They need no Ignav account or live data.
+
+The calculator is separate from the Java library. Run its pricing tests with `node --test budget.test.mjs`.
 
 MIT licensed.
