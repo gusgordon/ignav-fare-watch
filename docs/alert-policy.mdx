@@ -1,0 +1,54 @@
+---
+title: "Suppress repeat fare alerts"
+description: "Keep the last alert total for a watch, and send another only after a meaningful drop."
+---
+
+Consider a traveler who wants **any departure in the week** at or below USD 550. The first [verified match](https://ignav.com/docs/response-format) costs USD 500 for their party. Another alert at USD 499 a few minutes later would be noise.
+
+One policy is to send the first match, then wait for a drop of at least 10% from the last successfully delivered alert. A USD 500 alert sets the next threshold at USD 450. Keep that threshold through an empty check or a network error.
+
+## Model the decision
+
+Save as `ShouldNotify.java` in the same Java 17 project as [CheckTrip](https://docs.page/gusgordon/ignav-fare-watch). The function takes a successful check result. It evaluates a decision without sending a message or changing state.
+
+```java
+import com.ignav.FareWatch;
+import java.math.BigDecimal;
+import java.util.Currency;
+import java.util.Optional;
+
+public class ShouldNotify {
+    public record Sent(Currency currency, BigDecimal total) {}
+
+    public static boolean test(Optional<FareWatch.Match> check, Optional<Sent> previous) {
+        if (check.isEmpty()) return false;
+        var fare = check.get();
+        if (fare.total().signum() <= 0) return false;
+        if (previous.isEmpty()) return true;
+        var sent = previous.get();
+        if (!sent.currency().equals(fare.currency())) return false;
+        var next = sent.total().multiply(new BigDecimal("0.90"));
+        return fare.total().compareTo(next) <= 0;
+    }
+}
+```
+
+The policy compares the exact `total()` in the requested currency. A calendar estimate alone can never trigger an alert. A failed check raises an exception and should leave the last successful alert intact.
+
+| Result | Last delivered | Decision |
+| --- | --- | --- |
+| USD 500 | None | Send |
+| USD 475 | USD 500 | Skip |
+| Empty | USD 500 | Skip |
+| USD 450.01 | USD 500 | Skip |
+| USD 450 | USD 500 | Send |
+| USD 440 | USD 450 | Skip |
+| CAD 390 | USD 450 | Skip |
+
+## Choose a useful baseline
+
+Use a watch ID per traveler, route, date window, stay length, passenger mix, filters, currency and price ceiling. For flexible watches, a new day can win. Include the chosen dates and whole-party price in the message. If the traveler cares about a particular date, give it a separate watch.
+
+Use one decision at a time per watch. With several workers, deduplicate outgoing events using a persistent event ID, and record the new baseline after confirmed delivery. The [price tracking example](https://ignav.com/docs/solutions/price-tracking-alerts) shows how to store observations. It uses a different policy for fixed dates and can react to price moves above the target.
+
+A match can go stale. Show `observedAt()` when available and label unknown times. When a traveler chooses a result, recheck the trip and show the [seller links](https://ignav.com/docs/booking-links). A fare alert does not reserve a seat.

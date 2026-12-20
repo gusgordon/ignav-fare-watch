@@ -1,0 +1,59 @@
+---
+title: "Split a date range without gaps"
+description: "Plan 31-day calendar requests in Java, including both endpoints and a fixed stay."
+---
+
+The [calendar endpoint](https://ignav.com/docs/cheapest-dates) accepts up to **31 departure dates**. Both endpoints count. If a window starts March 1, the last departure in that window is March 31, and the next window begins April 1.
+
+A fixed stay is separate. With a three-night stay, a March 31 departure returns April 3. That return does not consume a departure date from the next window.
+
+## Try a leap year offline
+
+Save the class as `Windows.java`. Run `java Windows.java` using Java 17 or newer. This example only partitions dates. It makes no network requests.
+
+```java
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.List;
+
+public class Windows {
+    record Window(LocalDate start, LocalDate end) {}
+
+    static List<Window> split(LocalDate first, LocalDate last) {
+        if (first.isAfter(last)) throw new IllegalArgumentException("Reversed dates");
+        var result = new ArrayList<Window>();
+        var cursor = first;
+        while (true) {
+            long remaining = ChronoUnit.DAYS.between(cursor, last);
+            var end = cursor.plusDays(Math.min(30, remaining));
+            result.add(new Window(cursor, end));
+            if (end.equals(last)) return List.copyOf(result);
+            cursor = end.plusDays(1);
+        }
+    }
+
+    public static void main(String[] args) {
+        var windows = split(LocalDate.parse("2028-02-01"), LocalDate.parse("2028-04-03"));
+        for (Window w : windows) {
+            System.out.printf("%s through %s · last return %s%n",
+                w.start(), w.end(), w.end().plusDays(3));
+        }
+    }
+}
+```
+
+```text
+2028-02-01 through 2028-03-02 · last return 2028-03-05
+2028-03-03 through 2028-04-02 · last return 2028-04-05
+2028-04-03 through 2028-04-03 · last return 2028-04-06
+```
+
+The range contains 63 departures. With one [FareWatch check](https://docs.page/gusgordon/ignav-fare-watch) per window, the three checks use three calendar requests and at most three exact searches. Each window has its own candidate. The result is a shortlist, and the actual cheapest date can differ.
+
+## Before checking live dates
+
+- Confirm the start is today or later at the origin. At the time of writing, the last departure can be up to 329 days ahead in UTC. Each return must be within 365 days in UTC. Some routes or passenger mixes have shorter coverage.
+- Copy the start and end into `departure_date_range`. Omit `stay_days` for one way. Zero means a same-day return.
+- Keep the party, baggage and [flight filters](https://ignav.com/docs/filtering) fixed. A different search configuration deserves its own alert history.
+- Decide whether checking additional dates is worth the [request budget](https://docs.page/gusgordon/ignav-fare-watch/request-budget). The planner leaves that decision to your application.

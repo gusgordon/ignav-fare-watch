@@ -1,0 +1,73 @@
+---
+title: "Check flexible flight dates with Java"
+description: "Make one calendar request and at most one exact flight search for a week of departures."
+---
+
+A traveler wants a three-night trip from Seattle to San Francisco for two adults. They can leave on any of seven dates. Their **USD 550** ceiling includes both people and one checked bag in total.
+
+The [Ignav calendar](https://ignav.com/docs/cheapest-dates) returns estimates. A quote under the ceiling is a reason to check the exact flights. The Java helper checks the lowest qualifying date and only returns a match with a verified price, the expected currency and an itinerary ID.
+
+## Install
+
+Use Java 17 or newer. In a Maven project, add [JitPack](https://jitpack.io/p/gusgordon/ignav-fare-watch) and the pinned release to `pom.xml`. Merge the entries into existing sections if present.
+
+```xml
+<repositories>
+  <repository>
+    <id>jitpack.io</id>
+    <url>https://jitpack.io</url>
+  </repository>
+</repositories>
+<dependencies>
+  <dependency>
+    <groupId>com.github.gusgordon</groupId>
+    <artifactId>ignav-fare-watch</artifactId>
+    <version>0.1.0</version>
+  </dependency>
+</dependencies>
+```
+
+For a local run without a key, clone [the source](https://github.com/gusgordon/ignav-fare-watch/tree/0.1.0) and run `mvn test`. The tests use an in-process HTTP server. The [window planner](https://docs.page/gusgordon/ignav-fare-watch/date-windows) and [request calculator](https://docs.page/gusgordon/ignav-fare-watch/request-budget) also run offline.
+
+## Check one route
+
+This example makes live [metered requests](https://ignav.com/pricing) when you run it. Set `IGNAV_API_KEY` in the [server environment](https://ignav.com/docs/authentication). Save the class as `CheckTrip.java` and run its main method with the Maven dependencies on the classpath.
+
+```java
+import com.google.gson.JsonParser;
+import com.ignav.FareWatch;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.util.Currency;
+
+public class CheckTrip {
+    public static void main(String[] args) throws Exception {
+        var client = new FareWatch(System.getenv("IGNAV_API_KEY"));
+        var start = LocalDate.now(ZoneOffset.UTC).plusDays(45);
+        var request = JsonParser.parseString("""
+            {
+              "origin": "SEA", "destination": "SFO", "market": "US",
+              "departure_date_range": {"start": "%s", "end": "%s"},
+              "stay_days": 3, "adults": 2, "checked_bags": 1, "max_stops": 0
+            }
+            """.formatted(start, start.plusDays(6))).getAsJsonObject();
+
+        var result = client.check(request, Currency.getInstance("USD"), new BigDecimal("550"));
+        result.ifPresentOrElse(
+            fare -> System.out.printf("%s to %s · %s %s for two (estimate %s)%n",
+                fare.departureDate(), fare.returnDate(), fare.currency(),
+                fare.total().toPlainString(), fare.estimate().toPlainString()),
+            () -> System.out.println("No verified match on this check")
+        );
+    }
+}
+```
+
+## Read the result
+
+Imagine that Tuesday and Wednesday both show USD 480. The earlier date wins the tie. The exact search returns USD 470 unverified and USD 502 verified. The match reports **USD 502** and carries the original USD 480 estimate separately.
+
+If the exact price jumps to USD 552, the result is empty. Wednesday might still qualify. No further date is checked. If the traveler requires a specific departure, use an [exact search](https://ignav.com/docs/search) for that day.
+
+Keep the itinerary ID on the server. A [price alert](https://docs.page/gusgordon/ignav-fare-watch/alert-policy) should describe the fare and dates clearly, and leave the checkout decision to the traveler.

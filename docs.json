@@ -1,0 +1,36 @@
+{
+  "name": "Ignav Fare Watch",
+  "description": "Build a Java 17 flight price tracker and estimate what it costs to run.",
+  "theme": {
+    "primaryLight": "#1847CE",
+    "primaryDark": "#9CB6FF"
+  },
+  "sidebar": [
+    {
+      "group": "Getting started",
+      "pages": [
+        {
+          "title": "Check flexible dates",
+          "href": "/"
+        }
+      ]
+    },
+    {
+      "group": "Design the watchlist",
+      "pages": [
+        {
+          "title": "Calendar windows",
+          "href": "/date-windows"
+        },
+        {
+          "title": "Repeat alerts",
+          "href": "/alert-policy"
+        },
+        {
+          "title": "Request budget",
+          "href": "/request-budget"
+        }
+      ]
+    }
+  ]
+}

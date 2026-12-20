@@ -1,0 +1,66 @@
+---
+title: "Estimate the cost of a watchlist"
+description: "Turn check frequency, exact searches and booking lookups into an incremental monthly request estimate."
+---
+
+Imagine **500 watches** checked four times a day for 30 days. Each watch fits in one [calendar window](https://ignav.com/docs/cheapest-dates). In this example, one in five estimates qualifies for an exact search and travelers request 300 sets of booking links. Assume every call succeeds.
+
+| Operation | Calculation | Successful requests |
+| --- | --- | --- |
+| Calendar | 500 × 4 × 30 | 60,000 |
+| Exact itinerary | 60,000 × 20% | 12,000 |
+| Booking links | After travelers choose | 300 |
+| Total | | 72,300 |
+
+A single calendar request can cover 31 dates. The share of calendars that merit an exact search is a separate input. It includes searches where the exact fare ultimately exceeds the price ceiling.
+
+## An offline calculator
+
+This example models [Ignav's standard pricing](https://ignav.com/pricing) as of December 20, 2026. It takes paid requests within one billing cycle. Check your actual rates and any remaining one-time allowance first. Existing subscriptions can have different terms.
+
+Save the code as `RequestBudget.java`. Run `java RequestBudget.java` using Java 17 or newer. All amounts are USD. The program makes no API calls.
+
+```java
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+
+public class RequestBudget {
+    static BigDecimal cost(long paid) {
+        if (paid < 0) throw new IllegalArgumentException("Negative paid volume");
+        long first = Math.min(paid, 100_000);
+        long middle = Math.min(paid - first, 900_000);
+        long rest = paid - first - middle;
+        return BigDecimal.valueOf(first).multiply(new BigDecimal("0.002"))
+            .add(BigDecimal.valueOf(middle).multiply(new BigDecimal("0.0015")))
+            .add(BigDecimal.valueOf(rest).multiply(new BigDecimal("0.001")));
+    }
+
+    static BigDecimal added(long existing, long extra) {
+        if (extra < 0) throw new IllegalArgumentException("Negative increment");
+        return cost(Math.addExact(existing, extra)).subtract(cost(existing));
+    }
+
+    public static void main(String[] args) {
+        long checks = 500L * 4 * 30;
+        long extra = checks + checks / 5 + 300;
+        for (long existing : new long[]{0, 80_000}) {
+            var usd = added(existing, extra).setScale(2, RoundingMode.HALF_UP);
+            System.out.printf("%d existing + %d additional = USD %s extra%n",
+                existing, extra, usd.toPlainString());
+        }
+    }
+}
+```
+
+```text
+0 existing + 72300 additional = USD 144.60 extra
+80000 existing + 72300 additional = USD 118.45 extra
+```
+
+With 80,000 paid requests already in the cycle, 20,000 of the new requests cost USD 40. The next 52,300 cost USD 78.45. The earlier volume stays at its original rate. The example rounds only the displayed estimate.
+
+## Plan for a busy month
+
+If every calendar leads to an exact search, the same watchlist and 300 successful booking-link lookups would use 120,300 requests. That is USD 230.45 starting from zero paid volume with the one-time allowance already used.
+
+Count each [additional date window](https://docs.page/gusgordon/ignav-fare-watch/date-windows) separately. Include airport lookups and other apps using the same account. See the [production checklist](https://ignav.com/docs/production-checklist) before increasing frequency. A spending limit can pause paid requests. Treat a [limit response](https://ignav.com/docs/errors) as a reason to stop.
