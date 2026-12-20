@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Flight price alert cost calculator · Ignav</title>
+  <meta name="description" content="Estimate a flight watchlist's monthly API bill. Compare calendar checks and exact searches, find a check frequency that fits your budget, and export a CSV.">
+  <link rel="canonical" href="https://gusgordon.github.io/ignav-fare-watch/">
+  <meta property="og:title" content="Flight price alert cost calculator">
+  <meta property="og:description" content="From saved routes to monthly API cost, with three ways to check fares.">
+  <meta property="og:url" content="https://gusgordon.github.io/ignav-fare-watch/">
+  <meta property="og:type" content="website">
+  <link rel="stylesheet" href="watch.css">
+  <link rel="icon" href="ignav.svg">
+  <script type="module" src="watch.mjs"></script>
+  <script type="application/ld+json">
+    {"@context":"https://schema.org","@type":"WebApplication","name":"Flight price alert cost calculator",
+     "url":"https://gusgordon.github.io/ignav-fare-watch/","isAccessibleForFree":true,
+     "applicationCategory":"DeveloperApplication","operatingSystem":"Any","inLanguage":"en",
+     "author":{"@type":"Organization","name":"Ignav","url":"https://ignav.com/"},
+     "description":"Estimate a watchlist's API usage and compare three flight price tracking strategies in your browser.",
+     "offers":{"@type":"Offer","price":0,"priceCurrency":"USD"}}
+  </script>
+</head>
+<body>
+<header>
+  <nav class="wrap" aria-label="Project">
+    <a href="https://ignav.com/" class="brand"><img src="ignav.svg" alt="" width="29" height="29">Ignav</a>
+    <span>Developer tools</span>
+    <a href="https://ignav.com/pricing">Pricing ↗</a>
+    <a href="https://github.com/gusgordon/ignav-fare-watch">Source ↗</a>
+  </nav>
+</header>
+<main class="wrap">
+  <h1>Flight price alert cost calculator</h1>
+  <p class="intro">Plan a month of fare checks. See what each watchlist adds to your Ignav bill.</p>
+  <noscript>Enable JavaScript to change the numbers. See the worked example below for the calculation.</noscript>
+  <article id="tool" hidden aria-label="Watchlist calculator">
+    <div class="bar" role="group" aria-label="Load an example">
+      <span>Examples</span>
+      <button data-id="0">First test</button>
+      <button data-id="1">Travel app</button>
+      <button data-id="2">Shared account</button>
+      <button data-id="3">Large watchlist</button>
+    </div>
+    <div class="board">
+      <section class="panel inputs">
+        <div class="lead"><h2>Your watchlist</h2><button id="jump"></button></div>
+        <p>One watch tracks one route, party and set of filters.</p>
+        <div class="fields">
+          <label>Active watches<input name="watches" min="1" max="1000000"></label>
+          <label>Dates per watch<input name="dates" min="1" max="330"></label>
+          <label>Checks per day<input name="checks" min="1" max="96"></label>
+          <label>Days this cycle<input name="days" min="1" max="31"></label>
+          <label>Windows to verify (%)<input name="percent" min="0" max="100"></label>
+          <label>Booking link lookups<input name="bookings" min="0" max="100000000"></label>
+        </div>
+        <p><span id="windows"></span> Enter the share of calendar windows that lead to one exact search and the total usable booking lookups for the cycle.</p>
+        <h2>Whole account</h2>
+        <div class="fields">
+          <label>Other requests<input name="other" min="0" max="1000000000"></label>
+          <label>Free requests left<input name="free" min="0" max="1000"></label>
+          <label class="wide">Target bill (whole USD)<input name="budget" min="0" max="1000000000"></label>
+        </div>
+        <p>Include other successful REST and MCP calls before credits. Free requests are the unused part of your one-time 1,000 at the start of this cycle.</p>
+      </section>
+      <section class="panel receipt" id="receipt" tabindex="-1" aria-label="Shortlist results">
+        <p role="alert" id="problem" aria-atomic="true"></p>
+        <div id="result">
+          <div class="eyebrow">Added cost <span>USD / cycle</span></div>
+          <div id="extra" aria-live="polite"></div>
+          <div class="breakout">
+            <p><strong id="requests"></strong> Watchlist requests</p>
+            <p><strong id="total"></strong> Total account bill</p>
+          </div>
+          <svg class="mix" viewBox="0 0 100 1" preserveAspectRatio="none" aria-hidden="true">
+            <rect id="calBar" fill="#ff796e" height="1"/>
+            <rect id="exactBar" fill="#88ccff" height="1"/>
+            <rect id="bookBar" fill="#f9da7a" height="1"/>
+          </svg>
+          <dl class="parts">
+            <div><dt>Calendar requests</dt><dd id="cal"></dd></div>
+            <div><dt>Exact searches</dt><dd id="exact"></dd></div>
+            <div><dt>Booking link lookups</dt><dd id="book"></dd></div>
+          </dl>
+          <div class="forecast">
+            <h2 id="fit"></h2>
+            <p id="allow"></p>
+          </div>
+          <div class="actions">
+            <button id="share">Copy scenario link</button>
+            <button id="csv">Download CSV</button>
+          </div>
+          <input id="copyText" readonly hidden aria-label="Scenario link">
+          <p id="status" role="status"></p>
+        </div>
+      </section>
+    </div>
+    <p class="privacy">Runs in your browser. No API key, tracking or live requests. Anyone with your scenario link can read the numbers in it.</p>
+    <div id="comparison">
+      <h2>How closely will you check?</h2>
+      <p>The same watchlist can answer three different questions. All scenarios include the same booking lookups.</p>
+      <table>
+        <thead><tr><th scope="col">Search strategy</th><th scope="col">Requests</th><th scope="col">Added cost</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Shortlist <span id="chosen"></span></th><td id="q0"></td><td id="cost0"></td></tr>
+          <tr><th scope="row">Verify each window <span>Check one candidate from every calendar.</span></th><td id="q1"></td><td id="cost1"></td></tr>
+          <tr><th scope="row">Search each date <span>Get exact itineraries for every date. Skip the calendar.</span></th><td id="q2"></td><td id="cost2"></td></tr>
+        </tbody>
+      </table>
+      <p id="baseline"></p>
+      <details>
+        <summary>How the added requests are priced</summary>
+        <dl id="bands"></dl>
+      </details>
+    </div>
+  </article>
+  <section class="guide">
+    <h2>How much does it cost to check 500 watches four times a day?</h2>
+    <p>With a seven-day date range, 30 days of checks, one exact search for every five calendars and 300 usable booking lookups, expect <strong>72,300 successful requests</strong>. That adds <strong>$144.60</strong> starting from zero usage with no free requests left. On an account already using 80,000 paid requests that cycle, the same watchlist adds <strong>$118.45</strong>.</p>
+    <ol>
+      <li>Each <a href="https://ignav.com/docs/cheapest-dates">fare calendar</a> checks up to 31 departure dates. Multiply 500 watches by 4 checks and 30 days for 60,000 calendars. At 32 dates, each watch needs two windows per check.</li>
+      <li>Verify one date in 20% of those 60,000 windows. That adds 12,000 <a href="https://ignav.com/docs/search">exact searches</a>. The calculator rounds to the nearest whole search, with ties rounded up. A shortlist can miss a cheaper flight on a different date.</li>
+      <li>Add 300 <a href="https://ignav.com/docs/booking-links">booking link lookups</a> after travelers pick a flight. The model counts successful calls. Errors and lookups with no usable links are free.</li>
+    </ol>
+    <h2>Rates and limits</h2>
+    <p>We use <a href="https://ignav.com/pricing">Ignav’s standard monthly rates</a> as of December 20, 2026. After the one-time free allowance, the first 100,000 paid requests cost $2 per thousand, the next 900,000 cost $1.50 per thousand and the rest cost $1 per thousand. Each request is priced separately. The minimum is $0. Older subscriptions can have different rates.</p>
+    <p>Estimates assume all planned checks succeed. Frequency suggestions hold the verification share, booking lookups and other usage fixed. The target here does not change your account. A dashboard spending limit can pause paid requests.</p>
+    <p>Start with the <a href="https://ignav.com/docs/solutions/price-tracking-alerts">price alert guide</a> or try the <a href="https://docs.page/gusgordon/ignav-fare-watch/request-budget">Java example</a> offline.</p>
+  </section>
+</main>
+<footer class="wrap">Built by Ignav · <a href="https://github.com/gusgordon/ignav-fare-watch/tree/main/docs">Calculator source ↗</a></footer>
+</body>
+</html>
